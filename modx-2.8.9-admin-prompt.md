@@ -81,7 +81,7 @@ Get-Content -Raw -Encoding UTF8 request.json | ConvertFrom-Json | ConvertTo-Json
 ---
 
 ## 5. Базовые сущности miniShop2 (v4.4.2)
-- **Read-only проверка:** `skills/inspect_minishop2.php`. **Обновление `image`/`thumb` из галереи:** `skills/set_product_images.php` (или `msProductData::updateProductImage()`).
+- **Read-only проверка:** `skills/inspect_minishop2.php`. **Обновление `image`/`thumb` из галереи:** `skills/set_product_images.php` (или `msProductData::updateProductImage()`). **Смена цены по артикулу/id:** `skills/set_product_price.php` (`article`/`id`, `price`, `dry_run=1`).
 - **Состояние БД (на 2026-12-01):**
     - `modx_ms2_deliveries` (4): Самовывоз, Курьерская доставка, Почта России, ТК.
     - `modx_ms2_payments` (4): наличные, карта онлайн, банковский перевод, при получении.
