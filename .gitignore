@@ -1,0 +1,12 @@
+url.txt
+request.json
+task.php
+show.php
+out.txt
+recon_out.json
+nul
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
