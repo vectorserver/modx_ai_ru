@@ -28,6 +28,8 @@
    | `create_snippet.php` | создание/обновление сниппетов |
    | `create_plugin.php` | создание/обновление плагинов и их подписок на события |
    | `create_tv.php` | создание/обновление TV и привязка к шаблонам |
+   | `add_provider.php` | идемпотентное добавление/проверка репозитория (провайдера пакетов) |
+   | `install_package.php` | скачивание и установка пакета из репозитория по подписи (`signature`) |
 
 3. Для операций с сущностями сторонних компонентов **сначала** выполнить
    `inspect_events.php`, затем действовать по результату.
@@ -316,6 +318,79 @@ Get-Content request.json -Raw
 
 ---
 
+## 4b. Репозитории и установка пакетов (провайдеры MODX)
+
+Провайдер (репозиторий) MODX хранится в `modx_transport_providers`: `name`,
+`service_url`, `username`, `api_key`, `active`, `priority`. Провайдер общается с
+сервисом по протоколу MODX REST: `GET <service_url><path>` (`package`,
+`repository`, `verify` и т.д. возвращают XML).
+
+### `skills/add_provider.php` (идемпотентно)
+
+Проверяет провайдера по `name`; если нет — создаёт штатным процессором
+`workspace/providers/create`, если есть и отличается `service_url`/`active` —
+обновляет процессором `workspace/providers/update`, затем вызывает `verify()`.
+Процессор `create` сам проверяет доступность сервиса.
+
+```powershell
+curl.exe -s -X POST $API_URL -H "X-Api-Token: $API_TOKEN" -H "X-Api-User: $API_USER" `
+  --data-urlencode "code@skills/add_provider.php" `
+  -d "name=modstore.pro" -d "service_url=https://modstore.pro/extras/" -o request.json
+```
+
+Ответ: `action` (`created` / `updated` / `exists`), `id`, `active`, `verified`.
+
+### `skills/install_package.php` (идемпотентно)
+
+1. Находит провайдера по имени (`provider`, по умолчанию `modstore.pro`) или id.
+2. Если пакет с такой подписью уже установлен — возвращает `already_installed`.
+3. Иначе скачивает его через `$provider->transfer($signature)` (то же, что
+   процессор `workspace/packages/rest/download`) и ставит штатным процессором
+   `workspace/packages/install` (валидация, события `OnPackageInstall`, журнал).
+4. Возвращает `action`, `package_name`, `version`, `installed`, `namespace`.
+
+```powershell
+# установить pdoTools для MODX 2.8 (подпись задаётся точно!)
+curl.exe -s -X POST $API_URL -H "X-Api-Token: $API_TOKEN" -H "X-Api-User: $API_USER" `
+  --data-urlencode "code@skills/install_package.php" `
+  -d "signature=pdotools-2.14.0-pl" -d "provider=modstore.pro" -o request.json
+```
+
+Подпись — это `package_name-версия-release` в нижнем регистре, например
+`pdotools-2.14.0-pl`, `minishop2-4.4.2-pl`. Параметр `dry_run=1` показывает план.
+
+### Как подобрать версию под MODX 2.8.9 / PHP 7.4
+
+`$provider->find()` и веб-поиск modstore **не фильтруют по supports** и отдают
+последнюю версию, которая может требовать MODX 3 / PHP 8.1 (например,
+`pdotools-3.1.0-pl`). Для MODX 2.8.9 берём ветку 2.x. Точные метаданные версии:
+
+```text
+GET https://modstore.pro/extras/package?signature=<signature>
+```
+
+в ответе `<minimum_supports>`, `<minimum_php>`, `<version_id>`, `<location>`.
+Сервис `.../package/versions?package=...` на modstore параметры игнорирует, а
+`provider->latest()` с `~2.0` возвращает чужие пакеты — не полагаться на них.
+
+Проверенные версии для MODX 2.8.9-pl / PHP 7.4:
+
+| Пакет | Подпись | minimum_supports | minimum_php |
+|---|---|---|---|
+| pdoTools | `pdotools-2.14.0-pl` | 2.6 | 7.4 |
+| miniShop2 | `minishop2-4.4.2-pl` | 2.3 (supports 2.8) | 7.4 |
+
+Порядок установки: сначала `pdoTools`, затем `miniShop2` (магазин использует
+его сниппеты/парсер). После установки проверить: namespace (`pdotools`,
+`minishop2`), сниппеты (`pdoResources`, `msProducts`, `msCart`, `msOrder`),
+таблицы `modx_ms2_*`, события группы `miniShop2` и активный плагин `miniShop2`.
+
+> `modRestClient` в 2.8.9 помечен deprecated и пишет в лог две строки `ERROR` при
+> каждом обращении к провайдеру. Это не ошибка установки — шлюз выводит их в
+> `output` перед JSON.
+
+---
+
 ## 5. Навык `skills/inspect_events.php`
 
 Read-only. Ничего не изменяет и не сбрасывает кэш.
@@ -368,11 +443,17 @@ curl.exe -s -X POST "<API_URL>" -H "X-Api-Token: <API_TOKEN>" `
 
 - Таблица `modEvent` = `modx_system_eventnames`, **поля `id` нет**, PK — `name`.
 - Таблица `modPluginEvent` = `modx_site_plugin_events` (`pluginid`, `event`, `priority`, `propertyset`).
-- У `modPlugin` **нет поля `namespace`**; namespace можно взять из `modCategory`.
+- У `modPlugin` и `modSnippet` **нет поля `namespace`**, а у `modCategory` в этом
+  билде 2.8.9 нет ни `namespace`, ни ссылки на него (только `id, parent, category,
+  rank`). Поэтому в навыках `namespace` плагина недоступен — ориентироваться на
+  имя плагина и таблицу `modx_namespaces`.
 - Класс `modTransportPackage` без отдельного сервиса не грузится — читать
   таблицу `modx_transport_packages` напрямую.
 - `release` — зарезервированное слово MySQL 8, в SQL брать в backticks.
 - `$modx->getTableName()` уже возвращает имя в backticks — повторно не оборачивать.
+- `$modx->query($sql)` в этом билде принимает **один** аргумент и НЕ связывает
+  `?`-параметры: значения подставлять через `$modx->quote()` (готовые помощники —
+  `sk_rows()`, `ie_rows()`, `si_rows()`, `ml_quote()`).
 - Для ресурсов TV передаются процессору как `tv{id}`; после процессора полезно
   проверить `getTVValue()` и при расхождении сообщить, что TV не привязан к шаблону.
 - `modManagerLog` = `modx_manager_log`: поля `id, user, occurred, action, classKey, item`;

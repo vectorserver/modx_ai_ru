@@ -43,7 +43,16 @@ function ie_t($class) { global $modx; $t = $modx->getTableName($class); return $
 function ie_rows($sql, $args = array()) {
     global $modx;
     try {
-        $st = $modx->query($sql, $args);
+        // xPDO 2.x $modx->query() НЕ связывает ?-параметры (принимает один аргумент).
+        if (!empty($args)) {
+            foreach ($args as $a) {
+                $qv = (is_int($a) || is_float($a)) ? (string)$a : $modx->quote((string)$a);
+                $p = strpos($sql, '?');
+                if ($p === false) { break; }
+                $sql = substr_replace($sql, $qv, $p, 1);
+            }
+        }
+        $st = $modx->query($sql);
         return $st ? $st->fetchAll(PDO::FETCH_ASSOC) : array();
     } catch (Throwable $e) {
         return array(array('SQL_ERROR' => $e->getMessage()));
@@ -93,11 +102,9 @@ $plSql = 'SELECT pe.event, pe.priority, pe.pluginid, p.name, p.category, p.disab
     . 'LEFT JOIN ' . ie_t('modPlugin') . ' p ON p.id = pe.pluginid '
     . 'ORDER BY pe.event, pe.priority, p.name';
 
-// namespace плагина берём из его категории (в modPlugin в 2.8.9 поля namespace НЕТ)
+// В MODX 2.8.9 у modPlugin и modCategory НЕТ поля namespace —
+// сопоставить плагин с namespace по БД нельзя, поэтому здесь namespace = null.
 $catNs = array();
-foreach (ie_rows('SELECT id, namespace FROM ' . ie_t('modCategory')) as $r) {
-    if (!isset($r['SQL_ERROR'])) { $catNs[(int)$r['id']] = $r['namespace']; }
-}
 
 $subs = array(); // event => [plugins]
 foreach (ie_rows($plSql) as $r) {

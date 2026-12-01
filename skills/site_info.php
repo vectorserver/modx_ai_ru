@@ -30,7 +30,25 @@ $limit = isset($P['limit']) ? max(1, (int)$P['limit']) : 60;
 // ВАЖНО: xPDO getTableName() УЖЕ возвращает имя в backticks (`modx_site_templates`),
 // поэтому additional backticks добавлять НЕЛЬЗЯ — получится невалидный SQL и FALSE.
 function si_t($class) { global $modx; $t = $modx->getTableName($class); return $t ? $t : '`?`'; }
-function si_rows($sql, $args = array()) { global $modx; try { $st = $modx->query($sql, $args); return $st ? $st->fetchAll(PDO::FETCH_ASSOC) : array(); } catch (Throwable $e) { return array('SQL_ERROR' => $e->getMessage()); } }
+function si_rows($sql, $args = array()) {
+    global $modx;
+    try {
+        // ВНИМАНИЕ: xPDO 2.x $modx->query() принимает только один аргумент и НЕ
+        // связывает ?-параметры. Подставляем значения через $modx->quote().
+        if (!empty($args)) {
+            foreach ($args as $a) {
+                $qv = (is_int($a) || is_float($a)) ? (string)$a : $modx->quote((string)$a);
+                $p = strpos($sql, '?');
+                if ($p === false) { break; }
+                $sql = substr_replace($sql, $qv, $p, 1);
+            }
+        }
+        $st = $modx->query($sql);
+        return $st ? $st->fetchAll(PDO::FETCH_ASSOC) : array();
+    } catch (Throwable $e) {
+        return array('SQL_ERROR' => $e->getMessage());
+    }
+}
 function si_pass($name) { global $q; return $q === '' || stripos((string)$name, $q) !== false; }
 
 $out = array('meta' => array(
@@ -88,7 +106,7 @@ foreach ($sections as $s) {
 
         case 'snippets':
             $rows = array();
-            foreach (si_rows('SELECT id, name, namespace, category FROM ' . si_t('modSnippet') . ' ORDER BY name') as $r) {
+            foreach (si_rows('SELECT id, name, category FROM ' . si_t('modSnippet') . ' ORDER BY name') as $r) {
                 if (si_pass($r['name'])) { $rows[] = $r; }
             }
             $out['snippets'] = array('found' => count($rows), 'items' => array_slice($rows, 0, $limit));
@@ -96,7 +114,7 @@ foreach ($sections as $s) {
 
         case 'plugins':
             $rows = array();
-            foreach (si_rows('SELECT id, name, namespace, disabled FROM ' . si_t('modPlugin') . ' ORDER BY name') as $r) {
+            foreach (si_rows('SELECT id, name, category, disabled FROM ' . si_t('modPlugin') . ' ORDER BY name') as $r) {
                 if (si_pass($r['name'])) { $rows[] = $r; }
             }
             $out['plugins'] = array('found' => count($rows), 'items' => array_slice($rows, 0, $limit));

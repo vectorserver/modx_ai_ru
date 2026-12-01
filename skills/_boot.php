@@ -83,10 +83,20 @@ if (!function_exists('sk_props')) {
 // ---------- Утилиты / вывод ----------
 
 // SQL-запрос -> массив строк (в modX 2.x нет getQueryResults()/getVersion()).
+// ВАЖНО: $modx->query() принимает ОДИН аргумент и не связывает ?-параметры,
+// поэтому подставляем их через $modx->quote().
 if (!function_exists('sk_rows')) {
     function sk_rows($sql, $args = array()) {
         global $modx;
-        $stmt = $modx->query($sql, $args);
+        if (!empty($args)) {
+            foreach ($args as $a) {
+                $qv = (is_int($a) || is_float($a)) ? (string)$a : $modx->quote((string)$a);
+                $p = strpos($sql, '?');
+                if ($p === false) { break; }
+                $sql = substr_replace($sql, $qv, $p, 1);
+            }
+        }
+        $stmt = $modx->query($sql);
         return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : array();
     }
 }
