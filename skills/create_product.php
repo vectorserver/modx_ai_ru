@@ -91,6 +91,7 @@ try {
         'richtext' => 0,
         'source' => $modx->getOption('ms2_product_source_default', null, 3),
         'class_key' => 'msProduct',
+        'context_key' => 'web',
     );
 
     $out = array('ok' => true, 'dry_run' => $dryRun, 'products' => array());
