@@ -1,0 +1,3 @@
+API_URL=https://example.com/most_api.php
+API_TOKEN=CHANGE_ME_TO_RANDOM_40_CHARS_SECRET_TOKEN
+API_USER=koda
