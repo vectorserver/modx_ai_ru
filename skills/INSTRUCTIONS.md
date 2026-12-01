@@ -30,6 +30,7 @@
    | `create_tv.php` | создание/обновление TV и привязка к шаблонам |
    | `add_provider.php` | идемпотентное добавление/проверка репозитория (провайдера пакетов) |
    | `install_package.php` | скачивание и установка пакета из репозитория по подписи (`signature`) |
+   | `scan_local_packages.php` | поиск и установка локальных `*.transport.zip` из `core/packages` |
 
 3. Для операций с сущностями сторонних компонентов **сначала** выполнить
    `inspect_events.php`, затем действовать по результату.
@@ -401,6 +402,69 @@ GET https://modstore.pro/extras/package?signature=<signature>
 > `modRestClient` в 2.8.9 помечен deprecated и пишет в лог две строки `ERROR` при
 > каждом обращении к провайдеру. Это не ошибка установки — шлюз выводит их в
 > `output` перед JSON.
+
+---
+
+## 4c. Локальные пакеты и EncryptedVehicle
+
+### `skills/scan_local_packages.php`
+
+1. Запускает штатный процессор `workspace/packages/scanlocal` — он регистрирует в
+   `modTransportPackage` все файлы `core/packages/*.transport.zip`, которых нет в БД.
+2. Показывает локальные **неустановленные** пакеты (для них есть zip в
+   `core/packages`).
+3. С `install=1` ставит их штатным процессором `workspace/packages/install`,
+   продолжает работу при ошибке отдельного пакета и возвращает сводку.
+   `signatures=a,b` — только указанные; `dry_run=1` — показать план.
+
+```powershell
+# только список
+curl.exe -s -X POST $API_URL -H "X-Api-Token: $API_TOKEN" -H "X-Api-User: $API_USER" `
+  --data-urlencode "code@skills/scan_local_packages.php" -o request.json
+# установить все локальные неустановленные
+... -d "install=1"
+```
+
+### Защищённые пакеты (`encryptedVehicle`)
+
+Часть transport-пакетов modstore шифрует объекты алгоритмом AES-256-CBC
+(класс `encryptedVehicle` / `EncryptedVehicle`, константа `version = 2.0.0`).
+При установке такой vehicle запрашивает ключ у провайдера:
+
+```text
+POST <service_url>package/decode/install
+  package=<package_name>&version=<version>&vehicle_version=2.0.0
+  &username=<provider.username>&api_key=<provider.api_key>&uuid=...&http_host=...
+```
+
+Условия успешной расшифровки (это штатный лицензионный механизм):
+
+1. у записи `modTransportPackage` заполнен `provider` (id провайдера modstore);
+2. у провайдера заданы `username`/`api_key` аккаунта modstore, который владеет
+   пакетом;
+3. версия пакета и `vehicle_version` совпадают.
+
+Если условий нет, установка прерывается:
+`Vehicle <guid> ... failed to install and indicated the process should be aborted`,
+в логе — `Package can not be decrypted!`, а endpoint отвечает
+`<error><message>Could not generate encryption key</message></error>`.
+
+Чтобы повторить установку после получения доступа:
+
+```text
+# 1) прописать провайдера в запись пакета
+workspace/packages/update  { signature: office-1.9.5-pl, provider: 2 }
+# 2) прописать учётку провайдера (add_provider.php username/api_key)
+# 3) повторить install
+```
+
+**Не пытаться расшифровывать/обходить вручную** — это нарушает лицензию.
+После неудачного install могут остаться частичные артефакты (namespace,
+system settings, категории); их нужно чистить отдельно и осторожно.
+
+Проверено 2026-12-01: из локальных пакетов установились `msfieldsmanager`,
+`mspre`, `msync`; `office` и `yandexmarket2` — зашифрованы и требуют учётку
+modstore для получения decode-ключа.
 
 ---
 
