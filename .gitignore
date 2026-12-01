@@ -6,6 +6,7 @@ out.txt
 recon_out.json
 nul
 *.log
+*.json
 .DS_Store
 Thumbs.db
 .vscode/
