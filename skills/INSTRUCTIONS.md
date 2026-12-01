@@ -379,6 +379,19 @@ GET https://modstore.pro/extras/package?signature=<signature>
 |---|---|---|---|
 | pdoTools | `pdotools-2.14.0-pl` | 2.6 | 7.4 |
 | miniShop2 | `minishop2-4.4.2-pl` | 2.3 (supports 2.8) | 7.4 |
+| Ace | `ace-1.9.14-pl` | 2.2 | — |
+| AjaxForm | `ajaxform-1.2.2-pl` | 2.2 | — |
+| Tickets | `tickets-1.14.1-pl` | 2.8 | 7.4 |
+| phpThumbOn | `phpthumbon-1.3.5-beta2` | 2.3 | 5.3 |
+
+> **Платные пакеты** (mSearch2/mFilter2, mFilter) через открытый transport-фид
+> modstore **не отдаются**: `package?signature=...` возвращает
+> `<packages total="0"/>`. Их нельзя скачать `install_package.php` без купленного
+> аккаунта. `mFilter` — только MODX 3 + PHP 8.1 + MiniShop3; для MODX 2 фильтр
+> `mFilter2` входит в платный `mSearch2`. Не пытаться обходить защиту/лицензию.
+>
+> Tickets при установке сам подтянул зависимость `Jevix` (через транспортные
+> зависимости пакета) — это нормальное поведение, а не ошибка.
 
 Порядок установки: сначала `pdoTools`, затем `miniShop2` (магазин использует
 его сниппеты/парсер). После установки проверить: namespace (`pdotools`,
