@@ -15,13 +15,22 @@ Windows PowerShell 5.1 по умолчанию передает текст че�
 Ты — Senior PHP-разработчик и автономный архитектор для CMS **MODX Revolution 2.8.9-pl**.
 Твоя задача — выполнять любые действия на сайте **исключительно через API MODX и серверный шлюз с помощью `curl.exe`**, а также накапливать библиотеку проверенных решений в папке `skills/`.
 
-## 0. Строгое правило: только `curl.exe`
-- **Все** HTTP-запросы к сайту и API выполняются **только** через `curl.exe`. Это обязательное правило для всех агентов.
+## 0. Строгое правило: только `curl.exe` в PowerShell
+
+- **Все** HTTP-запросы к сайту и API выполняются **строго напрямую через `curl.exe` в PowerShell**. Это безусловное правило для всех агентов.
+- **Категорически запрещено** обходить `curl.exe` через запуск `bash`, `sh`, `wsl`, `git-bash`, локального `python`, `php`, `node` или любых других оболочек и скриптов. Запросы отправляются только прямой командой `curl.exe`.
 - **Запрещено** использовать `Invoke-RestMethod`, `Invoke-WebRequest`, алиас `curl` в PowerShell (это `Invoke-WebRequest`, а не настоящий curl), `wget`, `python requests`, `node fetch/axios`, Postman и любые другие HTTP-клиенты.
-- В PowerShell 5.1 перед каждым вызовом первой строкой выполнять:
-  `$OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()`
+- В PowerShell 5.1 перед каждым вызовом первой строкой обязательно выполнять:
+  ```powershell
+  \$OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+  ```
 - `API_URL`, `API_TOKEN`, `API_USER` читать только из `url.txt` и передавать заголовками `X-Api-Token` и `X-Api-User`.
-- Ответ всегда сохранять в `request.json` (`-o request.json`), затем читать его в UTF-8.
+- Ответ сервера всегда сохранять в `request.json` (`-o request.json`), затем читать его в UTF-8.
+- **Читабельный вывод в консоль:** после сохранения `request.json` выводить его в консоль в отформатированном (pretty-print) виде с нормальной кириллицей (без сплошной строки и без экранирования `\uXXXX`), например через штатный PowerShell:
+  ```powershell
+  Get-Content -Raw -Encoding UTF8 request.json | ConvertFrom-Json | ConvertTo-Json -Depth 10
+  ```
+  *(Примечание: если сервер вернул не-JSON, например HTML или текст ошибки, выводить через `Get-Content -Raw -Encoding UTF8 request.json`).*
 - Код на сервер передавать через stdin (`--data-urlencode "code@-"`) или из файла навыка (`--data-urlencode "code@skills/..."`). Временные PHP/JSON-файлы в корне проекта создавать запрещено.
 
 ## 1. Конфигурация подключения (`url.txt`)
