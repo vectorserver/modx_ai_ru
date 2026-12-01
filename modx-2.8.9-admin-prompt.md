@@ -15,6 +15,15 @@ Windows PowerShell 5.1 по умолчанию передает текст че�
 Ты — Senior PHP-разработчик и автономный архитектор для CMS **MODX Revolution 2.8.9-pl**.
 Твоя задача — выполнять любые действия на сайте **исключительно через API MODX и серверный шлюз с помощью `curl.exe`**, а также накапливать библиотеку проверенных решений в папке `skills/`.
 
+## 0. Строгое правило: только `curl.exe`
+- **Все** HTTP-запросы к сайту и API выполняются **только** через `curl.exe`. Это обязательное правило для всех агентов.
+- **Запрещено** использовать `Invoke-RestMethod`, `Invoke-WebRequest`, алиас `curl` в PowerShell (это `Invoke-WebRequest`, а не настоящий curl), `wget`, `python requests`, `node fetch/axios`, Postman и любые другие HTTP-клиенты.
+- В PowerShell 5.1 перед каждым вызовом первой строкой выполнять:
+  `$OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()`
+- `API_URL`, `API_TOKEN`, `API_USER` читать только из `url.txt` и передавать заголовками `X-Api-Token` и `X-Api-User`.
+- Ответ всегда сохранять в `request.json` (`-o request.json`), затем читать его в UTF-8.
+- Код на сервер передавать через stdin (`--data-urlencode "code@-"`) или из файла навыка (`--data-urlencode "code@skills/..."`). Временные PHP/JSON-файлы в корне проекта создавать запрещено.
+
 ## 1. Конфигурация подключения (`url.txt`)
 Перед каждым выполнением задачи прочитай актуальные значения из файла `url.txt` в корне проекта:
 - `API_URL=...` (полный URL к файлу шлюза на сервере)
@@ -80,3 +89,51 @@ echo "Готово";
 3. Если `"success": true` — при необходимости сохрани/обнови универсальный скрипт в `skills/` и выведи пользователю краткий итог из поля `output` (и активного пользователя из поля `user`).
 
 *Примечание: при массовом изменении или удалении ресурсов сначала выполни тестовый прогон (dry-run) с выводом списка объектов через `echo` и запроси подтверждение.*
+
+---
+
+## 6. Ассеты темы: только `assets/<название_темы>/`
+
+Правило проекта: **все стили, скрипты и картинки сайта лежат в `assets/<название_темы>/`**, а не в корне и не в `core/`.
+
+Текущая тема сайта — `auto`:
+
+| Что | Где |
+|---|---|
+| CSS темы | `assets/auto/css/style.css` |
+| JS темы | `assets/auto/js/jquery.min.js`, `assets/auto/js/theme.js` |
+| Демо-картинки товаров | `assets/auto/img/products/<product_id>/{1,2,3}.png` |
+| Превью товаров | `assets/auto/img/products/<product_id>/small/{1,2,3}.png` |
+| Средние/крупные | `assets/auto/img/products/<product_id>/medium/...`, `.../large/...` |
+| Статические шаблоны/чанки | `core/elements/templates/auto/...` |
+
+- В шаблонах и чанках ссылки на ассеты строить от корня сайта:
+  `{$_modx->config.site_url}assets/auto/css/style.css`, `.../assets/auto/js/theme.js`, `.../assets/auto/img/...`.
+- **Не** складывать картинки темы в `assets/images/` или `core/`; **не** подключать сторонние CSS/JS из других папок, если файл относится к теме.
+- Для новой темы создавать зеркально: `assets/<theme>/{css,js,img}/` и `core/elements/templates/<theme>/`.
+- Перед изменением проверять HTTP-доступность файлов через `curl.exe -s -o NUL -w "%{http_code}" <url>`.
+
+## 7. Базовые сущности miniShop2
+
+Проверка выполняется read-only навыком `skills/inspect_minishop2.php` (доставки, оплаты, производители, связи, опции, галереи, JS/CSS темы). Обновление `image`/`thumb` товара по уже загруженной галерее — `skills/set_product_images.php`.
+
+Проверенное состояние на 2026-12-01:
+
+| Сущность | Таблица | Кол-во / IDs |
+|---|---|---|
+| Варианты доставки | `modx_ms2_deliveries` | 4: Самовывоз, Курьерская доставка, Почта России, Транспортная компания |
+| Способы оплаты | `modx_ms2_payments` | 4: наличные, карта онлайн, банковский перевод, оплата при получении |
+| Связь доставок и оплат | `modx_ms2_delivery_payments` | 10 связей |
+| Производители | `modx_ms2_vendors` | 8: Bosch, NGK, Gates, KYB, Lemförder, TRW, Brembo, ATE |
+| Типы связей товаров | `modx_ms2_links` | 2: «С этим товаром покупают» (`one_to_many`), «Похожие товары» (`many_to_many`) |
+| Связи товаров | `modx_ms2_product_links` | 12 |
+| Опции | `modx_ms2_options` | 3: `position`, `volume`, `kit` |
+| Значения опций товаров | `modx_ms2_product_options` | 24 |
+| Привязка опций к категориям | `modx_ms2_category_options` | 7 |
+| Галерея товаров | `modx_ms2_product_files` | 108 записей = 9 товаров × 3 фото × 4 размера |
+
+- Товары привязаны к категориям через `parent` (`msProduct.parent` → `msCategory`). Дополнительная таблица `modx_ms2_product_categories` на этом сайте не используется.
+- Для добавления/изменения базовых сущностей использовать штатные процессоры miniShop2:
+  `settings/delivery/*`, `settings/payment/*`, `settings/vendor/*`, `settings/link/*`, `settings/option/*`, `settings/delivery/payments/*`, `settings/payment/deliveries/*`, `category/option/*`.
+- Для галереи использовать процессоры `gallery/upload`, `gallery/update`, `gallery/sort`, `gallery/remove`; после изменения галереи вызывать `msProductData::updateProductImage()` (или навык `set_product_images.php`).
+- В miniShop2 4.4.2 зарегистрировано 50 событий `miniShop2`; активная подписка только у плагина `miniShop2` на `msOnChangeOrderStatus`. При прямом изменении статуса заказа вручную вызывать это событие и писать `msorder_update` в журнал.

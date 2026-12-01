@@ -33,6 +33,8 @@
    | `scan_local_packages.php` | поиск и установка локальных `*.transport.zip` из `core/packages` |
    | `create_category.php` | идемпотентное создание/обновление категорий miniShop2 (`msCategory`) |
    | `create_static_elements.php` | создание/обновление статических шаблонов/чанков/сниппетов из файлов |
+   | `inspect_minishop2.php` | read-only проверка доставок, оплат, производителей, связей, опций, галерей и JS/CSS темы |
+   | `set_product_images.php` | идемпотентное обновление `image`/`thumb` товара по загруженной галерее miniShop2 |
 
 3. Для операций с сущностями сторонних компонентов **сначала** выполнить
    `inspect_events.php`, затем действовать по результату.
@@ -44,6 +46,12 @@
 ---
 
 ## 2. Протокол запросов через `curl.exe`
+
+**Строгое правило для всех агентов: только `curl.exe`.** Любые HTTP-запросы к
+сайту и API выполняются исключительно настоящим `curl.exe`. Запрещены
+`Invoke-RestMethod`, `Invoke-WebRequest`, алиас `curl` в PowerShell (он вызывает
+`Invoke-WebRequest`), `wget`, `python requests`, `node fetch/axios` и другие
+HTTP-клиенты. В командах всегда писать именно `curl.exe`.
 
 **Во всех запросах обязательны оба заголовка:** `X-Api-Token` и `X-Api-User`.
 Значения брать из `url.txt`. Ответ сохранять в `request.json` (единственный
@@ -542,6 +550,118 @@ modstore для получения decode-ключа.
 
 ---
 
+## 4e. Базовые сущности miniShop2, опции и демо-картинки
+
+### Проверка (read-only)
+
+```powershell
+curl.exe -s -X POST $API_URL -H "X-Api-Token: $API_TOKEN" -H "X-Api-User: $API_USER" `
+  --data-urlencode "code@skills/inspect_minishop2.php" -o request.json
+Get-Content request.json -Raw -Encoding UTF8
+```
+
+Навык ничего не меняет. Он возвращает доставки, оплаты, производителей, связи,
+опции, значения опций, привязку опций к категориям, количество картинок у
+каждого товара, наличие `assets/<theme>/css|js` и список `warnings`.
+
+Параметры: `theme=auto` (тема), `products=6,7,8` (только эти товары),
+`p={"theme":"auto","products":"6,7"}`.
+
+### Проверенное состояние на 2026-12-01
+
+| Сущность | Таблица | Кол-во / значения |
+|---|---|---|
+| Варианты доставки | `modx_ms2_deliveries` | 4: Самовывоз (0 ₽), Курьерская доставка (350 ₽), Почта России (450 ₽), Транспортная компания (600 ₽) |
+| Способы оплаты | `modx_ms2_payments` | 4: Оплата наличными, Оплата картой онлайн, Банковский перевод, Оплата при получении |
+| Доставка ↔ оплата | `modx_ms2_delivery_payments` | 10 связей |
+| Производители | `modx_ms2_vendors` | 8: Bosch, NGK, Gates, KYB, Lemförder, TRW, Brembo, ATE |
+| Типы связей | `modx_ms2_links` | 2: `one_to_many` «С этим товаром покупают», `many_to_many` «Похожие товары» |
+| Связи товаров | `modx_ms2_product_links` | 12 |
+| Опции | `modx_ms2_options` | 3: `position`, `volume`, `kit` (тип `combobox`) |
+| Значения опций товаров | `modx_ms2_product_options` | 24 |
+| Опции категорий | `modx_ms2_category_options` | 7: `position` → категории 4,5; `volume` → 3,5; `kit` → 3,4,5 |
+| Галерея | `modx_ms2_product_files` | 108 = 9 товаров × 3 фото × 4 размера |
+
+Товары 6–14 закреплены за категориями через `parent` (`msProduct.parent`).
+Таблица `modx_ms2_product_categories` (дополнительные категории) пуста и на этом
+сайте не используется. Для «привязки категории» у опций используется
+`modx_ms2_category_options`.
+
+### Демо-картинки на товар
+
+В теме `auto` уже лежат по 3 демо-картинки на каждый товар:
+
+```text
+assets/auto/img/products/<id>/1.png, 2.png, 3.png
+assets/auto/img/products/<id>/small/1.png ...
+assets/auto/img/products/<id>/medium/1.png ...
+assets/auto/img/products/<id>/large/1.png ...
+```
+
+Они зарегистрированы в `modx_ms2_product_files` (по 4 записи на изображение:
+оригинал + small/medium/large). `msGallery` выводит все 3 изображения.
+
+Если в `msProductData.image`/`thumb` стоит `NULL`, обновить поля по галерее:
+
+```powershell
+# dry-run
+curl.exe -s -X POST $API_URL -H "X-Api-Token: $API_TOKEN" -H "X-Api-User: $API_USER" `
+  --data-urlencode "code@skills/set_product_images.php" -d "dry_run=1" -o request.json
+# применить (ids=6,7 — только выбранные; без ids — все товары)
+curl.exe -s -X POST $API_URL -H "X-Api-Token: $API_TOKEN" -H "X-Api-User: $API_USER" `
+  --data-urlencode "code@skills/set_product_images.php" -d "ids=6,7" -o request.json
+```
+
+Навык вызывает штатный `msProductData::updateProductImage()`: сортирует галерею,
+берёт первый активный файл, пишет `image` = URL оригинала и `thumb` = URL
+превью, затем пишет `msproduct_update` в журнал и сбрасывает кэш.
+
+### Добавление базовых сущностей
+
+Если сущности отсутствуют, создавать их штатными процессорами miniShop2:
+
+| Сущность | Процессоры |
+|---|---|
+| Доставка | `settings/delivery/create`, `settings/delivery/update` |
+| Оплата | `settings/payment/create`, `settings/payment/update` |
+| Связь доставки и оплаты | `settings/delivery/payments/*`, `settings/payment/deliveries/*` |
+| Производитель | `settings/vendor/create`, `settings/vendor/update` |
+| Тип связи | `settings/link/create`, `settings/link/update` |
+| Опция | `settings/option/create`, `settings/option/update`, `settings/option/assign` |
+| Опции категории | `category/option/add`, `category/option/update`, `category/option/activate` |
+| Галерея | `gallery/upload`, `gallery/update`, `gallery/sort`, `gallery/remove` |
+
+Для опций товара использовать `msProductData::saveOptions()` или
+`product/update` с массивом `options`; после изменения проверять
+`modx_ms2_product_options`.
+
+### JS/CSS темы
+
+Все стили, скрипты и картинки сайта лежат **только** в `assets/<название_темы>/`.
+Текущая тема — `auto`:
+
+| Файл | Размер | Статус |
+|---|---:|---|
+| `assets/auto/css/style.css` | 4234 | 200 OK |
+| `assets/auto/js/jquery.min.js` | 93113 | 200 OK |
+| `assets/auto/js/theme.js` | 47 | 200 OK |
+
+Шаблоны и чанки — в `core/elements/templates/auto/`. В `auto.header` подключены
+именно `assets/auto/css/style.css`, `assets/auto/js/jquery.min.js` и
+`assets/auto/js/theme.js`. miniShop2 сам подключает свои
+`assets/components/minishop2/css/web/default.css` и `.../js/web/default.js`
+(оба 200 OK). При переносе темы сохранять структуру
+`assets/<theme>/{css,js,img}/` и ссылаться на неё через
+`{$_modx->config.site_url}assets/<theme>/...`.
+
+### События miniShop2
+
+На 2026-12-01: 50 событий `miniShop2`, активная подписка только у плагина
+`miniShop2` на `msOnChangeOrderStatus`. При прямом изменении статуса заказа
+вызывать это событие и писать `msorder_update` в журнал.
+
+---
+
 ## 5. Навык `skills/inspect_events.php`
 
 Read-only. Ничего не изменяет и не сбрасывает кэш.
@@ -641,11 +761,11 @@ curl.exe -s -X POST "<API_URL>" -H "X-Api-Token: <API_TOKEN>" `
 
 ---
 
-## 8. Снимок событий сторонних компонентов (на 2026-11-30)
+## 8. Снимок событий сторонних компонентов (на 2026-12-01)
 
 | Группа | Событий | Активных подписок | Кто подписан |
 |---|---:|---:|---|
-| miniShop2 | 42 | 0 | собственный плагин `miniShop2` отключён |
+| miniShop2 | 50 | 1 | собственный плагин `miniShop2` — `msOnChangeOrderStatus` |
 | Tickets | 34 | 3 | `mSearch2`: OnCommentDelete/Remove/Save |
 | Shopkeeper3 | 17 | 4 | `giftCards`, `shk_send_order_iiko` |
 | mspricelist | 8 | 0 | — |
@@ -672,6 +792,9 @@ curl.exe -s -X POST "<API_URL>" -H "X-Api-Token: <API_TOKEN>" `
 ## 9. Чек-лист перед изменением
 
 - [ ] Прочитан `url.txt`.
+- [ ] Все HTTP-запросы выполнены только через `curl.exe` (без `Invoke-WebRequest`/`Invoke-RestMethod`/алиаса `curl`).
+- [ ] Для miniShop2 проверены доставки, оплаты, производители, связи, опции и по 3 демо-картинки на товар (`inspect_minishop2.php`).
+- [ ] Проверены JS/CSS темы в `assets/<theme>/` и ссылки в `auto.header`.
 - [ ] Проверены `skills/`, выбран подходящий навык.
 - [ ] Для сторонних компонентов выполнен `inspect_events.php`.
 - [ ] Сначала используется `runProcessor`, проверяются `isError()` / `getFieldErrors()`.
