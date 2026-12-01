@@ -31,6 +31,8 @@
    | `add_provider.php` | идемпотентное добавление/проверка репозитория (провайдера пакетов) |
    | `install_package.php` | скачивание и установка пакета из репозитория по подписи (`signature`) |
    | `scan_local_packages.php` | поиск и установка локальных `*.transport.zip` из `core/packages` |
+   | `create_category.php` | идемпотентное создание/обновление категорий miniShop2 (`msCategory`) |
+   | `create_static_elements.php` | создание/обновление статических шаблонов/чанков/сниппетов из файлов |
 
 3. Для операций с сущностями сторонних компонентов **сначала** выполнить
    `inspect_events.php`, затем действовать по результату.
@@ -465,6 +467,78 @@ system settings, категории); их нужно чистить отдел�
 Проверено 2026-12-01: из локальных пакетов установились `msfieldsmanager`,
 `mspre`, `msync`; `office` и `yandexmarket2` — зашифрованы и требуют учётку
 modstore для получения decode-ключа.
+
+---
+
+## 4d. Fenom-каталог и статические элементы (`core/elements/templates`)
+
+### Обязательные настройки Fenom
+
+- `parser_class = pdoParser`
+- `pdotools_fenom_default = 1` — Fenom в сниппетах/pdoTools-чанках;
+- `pdotools_fenom_parser = 1` — **обязательно**, иначе шаблоны сайта выводятся
+  сырым текстом (`{$_modx->...}` как есть). Пустое значение = выключено.
+
+`system/settings/update` требует поле `namespace` (иначе ошибка
+«Пространство имён не указано»): например `pdotools` или `minishop2`.
+
+### Статические элементы
+
+Файлы лежат в `core/elements/templates/...`, элементы создаются навыком
+`create_static_elements.php` с `static = 1` и `static_file` = **абсолютный путь**.
+Если путь относительный, MODX ищет его от `element_static_path`
+(по умолчанию `core/components/`), а не от корня сайта.
+
+```powershell
+'{"items":[
+  {"type":"chunk","name":"auto.header","file":"C:/.../core/elements/templates/auto/chunks/header.tpl"},
+  {"type":"template","name":"auto.catalog","file":"C:/.../core/elements/templates/auto/catalog.tpl"}
+]}' | curl.exe -s -X POST $API_URL -H "X-Api-Token: $T" -H "X-Api-User: $U" `
+  --data-urlencode "code@skills/create_static_elements.php" --data-urlencode "p@-" -o request.json
+```
+
+**CSS внутри Fenom-шаблона** обязательно оборачивать в `{ignore}...{/ignore}`:
+иначе `:root{--bg:...}` воспринимается как выражение `{--bg ...}` и страница
+падает с `Unexpected token 'bg' in expression`.
+
+### miniShop2: товар на карточке
+
+`msProducts` по умолчанию подставляет `parents = id текущего ресурса`. Поэтому
+на странице товара одного `&resources=current` недостаточно — товар не найдётся.
+Нужно передавать и родителя:
+
+```fenom
+{$_modx->runSnippet('msProducts', [
+  'parents' => $_modx->resource.parent,
+  'resources' => $_modx->resource.id,
+  'limit' => 1,
+  'tpl' => 'auto.product.buy'
+])}
+```
+
+### Структура демо-каталога (создана 2026-12-01)
+
+| Объект | ID |
+|---|---|
+| Корень «Каталог запчастей» (`msCategory`) | 2 |
+| Категории: Двигатель / Подвеска / Тормоза (`msCategory`) | 3 / 4 / 5 |
+| Товары miniShop2 (`msProduct`, по 3 в категории) | 6–14 |
+| Страница «Корзина» | 15 |
+| Страница «Оформление заказа» | 16 |
+| Шаблоны `auto.catalog/product/cart/checkout` | 2–5 |
+| Чанки `auto.header/footer/category.row/product.row/product.buy` | 52–56 |
+| Сниппет `auto.tv` (значение TV) | 31 |
+| TV: `vendor`, `sku`, `compatibility`, `material`, `warranty` | 1–5 (шаблон 3) |
+
+Системные настройки: `ms2_template_product_default = 3`,
+`ms2_template_category_default = 2`. Корзина/заказ используют штатные
+`msCart`/`msOrder` с чанками `tpl.msCart`/`tpl.msOrder` (они уже на Fenom),
+своя лёгкая CSS-обёртка в `auto.header`.
+
+Проверка корзины/заказа: товар добавляется POST-запросом к
+`/assets/components/minishop2/action.php` (`ms2_action=cart/add`, `id`, `count`,
+`options=[]`, `ctx=web`) с сохранением cookie-сессии, затем читаются страницы 15
+и 16. Форма заказа выводит `msOrder`, получателя, оплату и доставку.
 
 ---
 
