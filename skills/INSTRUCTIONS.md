@@ -77,7 +77,44 @@
 
 ---
 
-## 5. Ловушки MODX 2.8.9 и снимок событий (на 2026-12-01)
+## 5. Синтаксис Fenom (pdoTools) для шаблонов и чанков MODX
+
+При генерации или обновлении вёрстки через API MODX (`create_template.php`, `create_chunk.php`, `create_static_elements.php`) использовать синтаксис **Fenom** вместо классических тегов `[[...]]`.
+
+### Базовые конструкции и аналоги тегов
+- **Поля ресурса и TV:** `{$_modx->resource.pagetitle}`, `{$_modx->resource.my_tv}` (вместо `[[*...]]`).
+- **Системные настройки:** `{$_modx->config.site_name}` (вместо `[[++...]]`).
+- **Плейсхолдеры:** `{$placeholder}` или `{$_pls['placeholder']}` (вместо `[[+...]]`).
+- **Ссылки на ресурсы:** `{15 | url}` или `{$id | url}` (вместо `[[~15]]`).
+- **Словарь (лексикон):** `{'key' | lexicon}` (вместо `[[%key]]`).
+- **Чанки:** `{'myChunk' | chunk : ['param' => 1]}` или `{include 'myChunk'}` (файловые: `{include 'file:chunks/header.tpl'}`).
+- **Сниппеты:**
+  - Кэшируемый: `{'pdoResources' | snippet : ['parents' => 5, 'limit' => 10]}`
+  - Некэшируемый (`!`): `{'!pdoPage' | snippet : ['parents' => 5]}`
+- **Комментарии:** `{* комментарий *}` (не попадают в итоговый HTML).
+
+### Переменные, условия, циклы и наследование
+- **Переменные:** `{set $title = $_modx->resource.longtitle ?: $_modx->resource.pagetitle}`
+- **Условия:** `{if $cond} ... {elseif $cond2} ... {else} ... {/if}`
+- **Циклы (MIGX / JSON / массивы):**
+  ```smarty
+  {set items = _modx->resource.my_migx | fromJSON}
+  {foreach items as item}
+      <div>{\$item.title}</div>
+  {/foreach}
+  ```
+- **Наследование шаблонов:**
+  - В базовом шаблоне: `{block 'content'}{$_modx->resource.content}{/block}`
+  - В дочернем шаблоне: `{extends 'template:1'}` (или `'file:templates/base.tpl'`) и переопределение `{block 'content'} ... {parent} ... {/block}`.
+
+### Критичные правила и защита от ошибок парсера
+1. **CSS и JS в шаблонах:** одиночные фигурные скобки без пробела `{...}` парсятся как тег Fenom и вызывают ошибку компиляции. Инлайновые `<style>` и `<script>` оборачивать в `{ignore}...{/ignore}` либо ставить пробел/перенос строки после `{`.
+2. **Безопасность:** не использовать `{php}` и прямые вызовы опасных методов `$_modx` в публичных шаблонах (опции `pdotools_fenom_php` и `pdotools_fenom_modx` по умолчанию отключены).
+3. **Кэш Fenom:** при изменении статических файлов напрямую на диске (минуя процессоры MODX) сбрасывать кэш `core/cache/default/pdotools/` или вызывать очистку кэша MODX.
+
+
+
+## 6. Ловушки MODX 2.8.9 и снимок событий (на 2026-12-01)
 - **Ловушки ядра:**
   - `friendly_alias_translit = russian` требует сервис `translit.modTransliterate` (`friendly_alias_translit_class_path` = `core/components/`). Пакета `translit` в сборке не было — добавлен свой класс `core/components/translit/modtransliterate.class.php` (+ копия в `model/translit/`), класс `modTransliterate::translate($str, 'russian')`. Без него при `friendly_alias_realtime=1` в лог пишутся `ERROR Could not load class: modTransliterate` и alias не транслитерируется.
   - После `use_alias_path=1` ссылки `{$id | url}` / `{$_modx->makeUrl(id)}` относительные — на вложенных страницах они ломаются. В `auto.header` добавлен `<base href="{$_modx->config.site_url}">`.

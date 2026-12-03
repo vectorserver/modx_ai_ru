@@ -1,5 +1,8 @@
 <?php
 // Автор: vectorserver
+ini_set('display_errors', '1');
+ini_set('display_startup_errors', '1');
+error_reporting(E_ALL);
 // ================= НАСТРОЙКИ БЕЗОПАСНОСТИ =================
 define('API_SECRET_TOKEN', '777777777777777777777777777777777777777');
 define('ALLOWED_IP', ''); // Оставьте пустым, если IP динамический
