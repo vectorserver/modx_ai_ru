@@ -82,6 +82,23 @@
   - `browser.php` — файловый менеджер (`file_list`/`file_get`/`file_create`/`file_update`/`file_rename`/`file_remove`/`dir_list`/`dir_create`, `path`, `src`).
   - `search.php` — поиск ресурсов и элементов (`query`, `type`, `published`, `search_in_content`, `search_in_title`).
   - `errorLog.php` — чтение и очистка лога ошибок (`list` с пагинацией/фильтром по уровню, `clear`).
+- **Компоненты (данные):**
+  - `formitForm.php` — сохранённые формы FormIt (`list`/`get`/`remove`/`clean`, `decrypt=1` для расшифровки values).
+  - `msDelivery.php` — CRUD доставок miniShop2 (`name`, `price`, `payments`, `list`/`get`/`create`/`update`/`remove`).
+  - `msPayment.php` — CRUD платежей miniShop2 (`name`, `price`, `deliveries`, `list`/`get`/`create`/`update`/`remove`).
+  - `msVendor.php` — CRUD поставщиков miniShop2 (`name`, `description`, `list`/`get`/`create`/`update`/`remove`).
+  - `migxConfig.php` — CRUD MIGX-конфигураций (`name`, `formtabs`, `columns`, `category`, `list`/`get`/`create`/`update`/`remove`).
+  - `ticket.php` — статьи Tickets (`Ticket`/`TicketsSection`, `publish`/`unpublish`/`undelete`, `list`/`get`/`create`/`update`/`remove`).
+  - `phpthumbon.php` — превьюшки phpthumbOn (`list`/`get`/`remove`/`clean`, фильтрация по `w`/`h`).
+  - `versionX.php` — версии ресурсов VersionX (`list`/`get`/`revert`/`clean` по `content_id`).
+  - `yandexMarketFeed.php` — фиды Яндекс.Маркета (`field`/`attribute`/`pricelist`/`category`, `list`/`get`/`create`/`update`/`remove`).
+  - `modalConsole.php` — модальная консоль (`list`/`get`/`exec`/`getfiles`/`loadfile`/`savefile`/`clear`).
+  - `msField.php` — поля msfieldsmanager (`field`/`fieldset`/`storage`, `list`/`get`/`create`/`update`/`remove`).
+  - `msPre.php` — предзаказы miniShop2 Pre (`list`/`get`/`create`/`update`/`remove` по `product_id`).
+  - `msync.php` — синхронизация miniShop2 (`export`/`import`/`list`/`clean`).
+  - `officeAuth.php` — авторизация Office (`auth`/`profile`/`minishop2`, `list`/`get`/`create`/`update`/`remove`).
+  - `ajaxForm.php` — AJAX-формы (`validate` чанков, `info` о сниппете).
+  - `jevix.php` — очистка HTML через Jevix (`clean` контента, `info` о сниппете).
 
 ### 3.2 Жёсткие правила для `tmp/` и `skills/`
 1. **Разовые проверки и задачи — через `tmp/run_task.php`:**
