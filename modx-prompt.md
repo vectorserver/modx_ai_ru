@@ -71,6 +71,8 @@
   - `msOrder.php` (`items`, `address`, `delivery`, `payment`, `status`, `comment`, `order_id`).
   - `msProductImages.php` (`ids=6,7`, `dry_run=1` — вызывает `msProductData::updateProductImage()`).
   - `msProductPrice.php` (`article` или `id`, `price`, `old_price`, `dry_run=1` — `product/update` с полным набором текущих полей, т.к. процессор обнуляет не переданные чекбоксы; резерв — `msProductData->save()` + `OnDocFormSave` + `product_update`).
+  - `msOption.php` — CRUD опций товаров (`key`, `caption`, `type`, `data`, `categories`, `list`/`get`/`create`/`update`/`remove`).
+  - `msProductLink.php` — CRUD связей товаров (`master`, `slave`, `link=one_to_many|many_to_many`, `list`/`get`/`create`/`remove`).
 - **Система и доступ:**
   - `systemSettings.php` — CRUD системных настроек (`key`, `value`, `namespace`, `area`, `list`/`get`/`create`/`update`/`remove`).
   - `cacheClear.php` — очистка кэша MODX (`contexts`, `publishing`, `elements`, `lexicons`, `media_sources`).
