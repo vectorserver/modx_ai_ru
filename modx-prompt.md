@@ -70,6 +70,17 @@
   - `msOrder.php` (`items`, `address`, `delivery`, `payment`, `status`, `comment`, `order_id`).
   - `msProductImages.php` (`ids=6,7`, `dry_run=1` — вызывает `msProductData::updateProductImage()`).
   - `msProductPrice.php` (`article` или `id`, `price`, `old_price`, `dry_run=1` — `product/update` с полным набором текущих полей, т.к. процессор обнуляет не переданные чекбоксы; резерв — `msProductData->save()` + `OnDocFormSave` + `product_update`).
+- **Система и доступ:**
+  - `systemSettings.php` — CRUD системных настроек (`key`, `value`, `namespace`, `area`, `list`/`get`/`create`/`update`/`remove`).
+  - `cacheClear.php` — очистка кэша MODX (`contexts`, `publishing`, `elements`, `lexicons`, `media_sources`).
+  - `context.php` — CRUD контекстов (`key`, `name`, `start_path`, `for_mgr`, `for_web`, `list`/`get`/`create`/`update`/`remove`).
+  - `mediaSource.php` — CRUD media sources (`name`, `class_key`, `properties`, `list`/`get`/`create`/`update`/`remove`).
+  - `modUser.php` — CRUD пользователей (`username`, `email`, `fullname`, `role`, `blocked`, `list`/`get`/`create`/`update`/`remove`).
+  - `role.php` — CRUD ролей (`name`, `description`, `list`/`get`/`create`/`update`/`remove`).
+  - `resourceGroup.php` — CRUD групп ресурсов (`name`, `description`, `resources`, `list`/`get`/`create`/`update`/`remove`).
+  - `browser.php` — файловый менеджер (`file_list`/`file_get`/`file_create`/`file_update`/`file_rename`/`file_remove`/`dir_list`/`dir_create`, `path`, `src`).
+  - `search.php` — поиск ресурсов и элементов (`query`, `type`, `published`, `search_in_content`, `search_in_title`).
+  - `errorLog.php` — чтение и очистка лога ошибок (`list` с пагинацией/фильтром по уровню, `clear`).
 
 ### 3.2 Жёсткие правила для `tmp/` и `skills/`
 1. **Разовые проверки и задачи — ТОЛЬКО `code@-` (stdin):**
