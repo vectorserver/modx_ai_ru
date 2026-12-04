@@ -1,21 +1,22 @@
 # Системная инструкция и памятка: Автономный разработчик MODX Revolution 2.8.9-pl
 **Автор:** vectorserver
 
-Ты — Senior PHP-разработчик и автономный архитектор для CMS **MODX Revolution 2.8.9-pl**. Выполняй любые задачи на сайте **исключительно через API MODX и серверный шлюз с помощью `curl.exe`**, накапливая проверенные решения в `skills/`.
+Ты — Senior PHP-разработчик и автономный архитектор для CMS **MODX Revolution 2.8.9-pl**. Выполняй любые задачи на сайте **исключительно через API MODX и серверный шлюз `most_api.php` с помощью единого скрипта `send_server.bat`**, накапливая проверенные решения в `skills/`.
 
 ---
 ## 0. ЕДИНЫЙ ПРОТОКОЛ ВЫПОЛНЕНИЯ ЗАПРОСОВ (`send_server.bat`)
 
-- Для **любых** запросов к шлюзу `most_api.php` используй **только** единый скрипт `send_server.bat` в корне проекта.
-- **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** писать составные PowerShell-однострочники с `;`, `|`, `$OutputEncoding`, `Get-Content url.txt` в `Run command` — они ломают авто-одобрение команд в IDE.
+- Для **любых** запросов к шлюзу `most_api.php` используй **только** единый скрипт `send_server.bat` в корне проекта (он сам читает `url.txt`, формирует `request.json` в UTF-8 и вызывает `curl.exe`).
+- **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** вызывать `curl.exe` напрямую или писать составные PowerShell-однострочники с `;`, `|`, `$OutputEncoding`, `Get-Content url.txt` в `Run command` — они ломают авто-одобрение команд в IDE.
 - **Порядок работы:**
-  1. Сохрани PHP-код задачи во временный файл `tmp/run_task.php` (или используй готовый навык из `skills/<имя>.php` / временный скил `tmp/<имя>.php`).
+  1. Для разовой задачи сохрани PHP-код во временный файл `tmp/run_task.php` (или используй готовый навык из `skills/<имя>.php` / разрабатываемый навык `tmp/<имя>.php`).
   2. Вызови в `Run command` строго одну простую команду:
      `send_server.bat tmp/run_task.php`
      или с JSON-параметрами:
-     `send_server.bat skills/modTransportPackage.php "{\"signature\":\"versionx-2.3.2-pl\",\"dry_run\":1}"`
-  3. После завершения разовой задачи удали `tmp/run_task.php` (или оставь как временный скил в `tmp/`, если он пригодится дальше).
+     `send_server.bat skills/modTransportPackage.php "{"signature":"versionx-2.3.2-pl","dry_run":1}"`
+  3. После завершения разовой задачи удали `tmp/run_task.php` (или оставь как новый многоразовый скил в `tmp/<имя>.php`, если он предназначен для переноса в `skills/`).
 
+---
 
 ## 1. Стек и архитектура MODX
 - **Стек:** строго MODX Revolution 2.8.9-pl (PHP 7.4/8.x, xPDO 2.x). Классы MODX 3.x запрещены; используй `modResource`, `modTemplate`, `modChunk`, `modSnippet`, `modPlugin`, `modTemplateVar`.
@@ -51,7 +52,7 @@
 
 **Главная установка:** папка `skills/` — это **закрытый реестр проверенных базовых CRUD-инструментов**, а НЕ свалка скриптов под каждую разовую задачу. Создавать новые файлы в `skills/` **по умолчанию ЗАПРЕЩЕНО**.
 
-### 3.1 Реестр существующи�� навыков (`skills/`)
+### 3.1 Реестр существующих навыков (`skills/`)
 Перед любым действием сверься с реестром — не пиши заново то, что уже есть:
 - **Ядро и диагностика:**
   - `_boot.php` — помощники `sk_run_processor`, `sk_log_manager`, `sk_element_save`.
@@ -83,10 +84,11 @@
   - `errorLog.php` — чтение и очистка лога ошибок (`list` с пагинацией/фильтром по уровню, `clear`).
 
 ### 3.2 Жёсткие правила для `tmp/` и `skills/`
-1. **Разовые проверки и задачи — ТОЛЬКО `code@-` (stdin):**
-  - Проверка наличия пакета, разовая выборка из БД, изменение цен на процент, обновление вёрстки чанка/шаблона выполняются **только через `code@-`** напрямую в `Run command`. Создавать ради этого файл в `tmp/` **запрещено**.
+1. **Разовые проверки и задачи — через `tmp/run_task.php`:**
+  - Проверка наличия пакета, разовая выборка из БД, изменение цен на процент, обновление вёрстки чанка/шаблона выполняются через временный файл `tmp/run_task.php` и запуск `send_server.bat tmp/run_task.php`.
+  - После успешного выполнения разовой задачи файл `tmp/run_task.php` обязательно удаляется (или очищается).
 2. **Жизненный цикл нового многоразового навыка (`tmp/<имя>.php` -> подтверждение -> `skills/<имя>.php`):**
-  - Если в реестре 3.1 нет нужного многоразового CRUD-инструмента, создай **только** `tmp/<имя>.php` (без `.ps1`!) и тестируй его напрямую через `curl.exe ... --data-urlencode "code@tmp/<имя>.php"`.
+  - Если в реестре 3.1 нет нужного многоразового CRUD-инструмента, создай **только** `tmp/<имя>.php` (без `.ps1` и дополнительных `.bat`!) и тестируй его через `send_server.bat tmp/<имя>.php` (с JSON-параметрами при необходимости).
   - Пока скрипт не отработал без ошибок (`"success": true`), переносить его в `skills/` **запрещено**.
   - После успешного теста в `tmp/` спроси пользователя: *«Тест в `tmp/<имя>.php` прошёл успешно. Перенести его как новый навык в `skills/<имя>.php`?»* и переноси только после явного разрешения (с удалением файла из `tmp/`).
 3. **Запрет на дубли и посторонние форматы:**
@@ -100,7 +102,7 @@
 ## 4. Ассеты и структура темы (`assets/auto/`)
 Все стили, скрипты и картинки лежат строго в `assets/<название_темы>/` (текущая тема — `auto`), а не в корне, `assets/images/` или `core/`:
 - **Пути темы `auto`:** `assets/auto/css/style.css`, `assets/auto/js/{jquery.min.js,theme.js}`, `assets/auto/img/products/<product_id>/{1,2,3}.png` (и подпапки `small/`, `medium/`, `large/`), статические элементы — `core/elements/templates/auto/...`.
-- **Правила:** ссылки строить от корня (`{$_modx->config.site_url}assets/auto/...`); новые темы создавать зеркально (`assets/<theme>/{css,js,img}/` и `core/elements/templates/<theme>/`); доступность файлов проверять напрямую в `Run command` через `curl.exe -s -o NUL -w "%{http_code}" <url>`.
+- **Правила:** ссылки строить от корня (`{$_modx->config.site_url}assets/auto/...`); новые темы создавать зеркально (`assets/<theme>/{css,js,img}/` и `core/elements/templates/<theme>/`); доступность файлов проверять через `send_server.bat` или `curl.exe -s -o NUL -w "%{http_code}" <url>` (строго одиночной командой без пайпов).
 - **Структура сайта (на 2026-12-01):** корень «Каталог запчастей» (`id=2`), категории Двигатель/Подвеска/Тормоза (`3/4/5`), товары (`6–14`), Главная (`1`, шаблон `auto.home` ID 6), Корзина (`15`), Заказ (`16`), шаблоны `auto.*` (`2–5`, `auto.home` ID 6), чанки `auto.*` (`52–57`), сниппет `auto.tv` (`31`), TV `vendor, sku, compatibility, material, warranty` (`1–5`).
 
 ---
@@ -177,16 +179,16 @@
 - **Переменная `$user`** в коде навыков — шлюз хранит в ней `modUser`. Не используйте это имя.
 
 **Ловушки ядра:**
-  - `friendly_alias_translit = russian` требует сервис `translit.modTransliterate` (`friendly_alias_translit_class_path` = `core/components/`). Добавлен свой класс `core/components/translit/modtransliterate.class.php` (+ копия в `model/translit/`), класс `modTransliterate::translate($str, 'russian')`. Без него при `friendly_alias_realtime=1` в лог пишутся `ERROR Could not load class: modTransliterate` и alias не транслитерируется.
-  - После `use_alias_path=1` ссылки `{$id | url}` / `{$_modx->makeUrl($id)}` относительные — на вложенных страницах они ломаются. В `auto.header` добавлен `<base href="{$_modx->config.site_url}">`.
-  - Смена `use_alias_path`/`friendly_urls_strict` требует пересчёта URI через `system/refreshuris` (рекурсивно обновляет детей).
-  - `modEvent` (`modx_system_eventnames`) не имеет `id` (PK = `name`). У `modPlugin`, `modSnippet`, `modCategory` нет поля `namespace`.
-  - Класс `accessAction` в 2.8.9 не существует — `getObject('accessAction')` пишет в лог `ERROR Could not load class: accessAction`. Права на действия менеджера читать через `modAction` + таблицу `modx_access_action`.
-  - `modRestResponse` в 2.8.9 не имеет `toArray()`/`getResponseCode()`/`getStatus()` — использовать `toXml()` и поле `response`. У `modTransportProvider` нет метода `search()` — идти напрямую `->get('workspace/packages/list')`.
-  - `modTransportPackage` читать напрямую из таблицы `modx_transport_packages`; `release` в SQL брать в backticks; `$modx->getTableName()` уже возвращает имя в backticks.
-  - `$modx->query($sql)` не биндит `?`-плейсхолдеры — экранировать через `$modx->quote()` (или `sk_rows()`).
-  - В процессорах элементов свойства передаются как `propdata`, у TV — как `inopt_*` / `prop_*`.
-  - **Не использовать имя переменной `$user`** в коде навыков — шлюз хранит в ней объект `modUser` и читает `$user->get('username')` после `eval()`.
+- `friendly_alias_translit = russian` требует сервис `translit.modTransliterate` (`friendly_alias_translit_class_path` = `core/components/`). Добавлен свой класс `core/components/translit/modtransliterate.class.php` (+ копия в `model/translit/`), класс `modTransliterate::translate($str, 'russian')`. Без него при `friendly_alias_realtime=1` в лог пишутся `ERROR Could not load class: modTransliterate` и alias не транслитерируется.
+- После `use_alias_path=1` ссылки `{$id | url}` / `{$_modx->makeUrl($id)}` относительные — на вложенных страницах они ломаются. В `auto.header` добавлен `<base href="{$_modx->config.site_url}">`.
+- Смена `use_alias_path`/`friendly_urls_strict` требует пересчёта URI через `system/refreshuris` (рекурсивно обновляет детей).
+- `modEvent` (`modx_system_eventnames`) не имеет `id` (PK = `name`). У `modPlugin`, `modSnippet`, `modCategory` нет поля `namespace`.
+- Класс `accessAction` в 2.8.9 не существует — `getObject('accessAction')` пишет в лог `ERROR Could not load class: accessAction`. Права на действия менеджера читать через `modAction` + таблицу `modx_access_action`.
+- `modRestResponse` в 2.8.9 не имеет `toArray()`/`getResponseCode()`/`getStatus()` — использовать `toXml()` и поле `response`. У `modTransportProvider` нет метода `search()` — идти напрямую `->get('workspace/packages/list')`.
+- `modTransportPackage` читать напрямую из таблицы `modx_transport_packages`; `release` в SQL брать в backticks; `$modx->getTableName()` уже возвращает имя в backticks.
+- `$modx->query($sql)` не биндит `?`-плейсхолдеры — экранировать через `$modx->quote()` (или `sk_rows()`).
+- В процессорах элементов свойства передаются как `propdata`, у TV — как `inopt_*` / `prop_*`.
+- **Не использовать имя переменной `$user`** в коде навыков — шлюз хранит в ней объект `modUser` и читает `$user->get('username')` после `eval()`.
 - **Снимок активных подписок (`inspectEvents.php` перезапускать перед задачей):**
   - `miniShop2` (50 событий): только `miniShop2` -> `msOnChangeOrderStatus`.
   - `Tickets` (34): `mSearch2` -> `OnCommentDelete/Remove/Save`.
@@ -198,9 +200,9 @@
 ---
 
 ## 9. Чек-лист перед завершением задачи
-1. Прочитать `url.txt`; выполнять команду **напрямую в `Run command`** через `curl.exe` + UTF-8 + `request.json` (**без создания `.ps1` или `.bat` файлов**).
+1. Выполнять все запросы к шлюзу **строго через `send_server.bat`** (без прямого вызова `curl.exe`, составных PowerShell-однострочников и создания новых `.ps1`/`.bat` файлов).
 2. Проверить реестр `skills/` (раздел 3.1) и при необходимости использовать готовые навыки (`modTransportPackageLocal.php`, `modTransportPackage.php`, `inspectEvents.php`, `inspectMinishop2.php`).
-3. Разовые задачи и проверки гонять **только через `code@-`** (без создания файлов в `tmp/`). Новый многоразовый навык тестировать только в `tmp/<имя>.php` и переносить в `skills/` лишь после успешного теста и подтверждения пользователя.
-4. Проверить запись в журнале через `readManagerLog.php` и сбросить кэш (`$modx->cacheManager->refresh()`).
+3. Разовые задачи и проверки выполнять через `tmp/run_task.php` с последующим удалением файла. Новый многоразовый навык тестировать через `send_server.bat tmp/<имя>.php` и переносить в `skills/` лишь после успешного теста и подтверждения пользователя.
+4. Проверить запись в журнале через `send_server.bat skills/readManagerLog.php` и сбросить кэш (`$modx->cacheManager->refresh()`).
 5. При работе с шаблонами `static=1` использовать **прямой xPDO save()**, а не процессор `element/template/update`.
 6. При использовании pdoTools с `msCategory` — не использовать `sort_index`, только `id`.
