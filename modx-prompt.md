@@ -13,7 +13,7 @@
   2. Вызови в `Run command` строго одну простую команду:
      `send_server.bat tmp/run_task.php`
      или с JSON-параметрами:
-     `send_server.bat skills/install_package.php "{\"signature\":\"versionx-2.3.2-pl\",\"dry_run\":1}"`
+     `send_server.bat skills/modTransportPackage.php "{\"signature\":\"versionx-2.3.2-pl\",\"dry_run\":1}"`
   3. После завершения разовой задачи удали `tmp/run_task.php` (или оставь как временный скил в `tmp/`, если он пригодится дальше).
 
 
@@ -41,7 +41,7 @@
 | `modPlugin` | `element/plugin/{create,update,remove}` | `OnPluginFormSave` / `OnPluginFormDelete` | `plugin_{create,update,delete}` |
 | `modTemplateVar` | `element/tv/{create,update,remove}` | `OnTVFormSave` / `OnTVFormDelete` | `tv_{create,update,delete}` |
 
-*(Для сторонних компонентов предварительно проверь события в `modEvent` / `modPluginEvent` через `inspect_events.php`.)*
+*(Для сторонних компонентов предварительно проверь события в `modEvent` / `modPluginEvent` через `inspectEvents.php`.)*
 
 - **Стандарты кода:** идемпотентность (сначала `getObject`, если есть — обновлять, а не дублировать); заполнять `pagetitle`, `longtitle`, `description`, `alias` (транслит, нижний регистр), `published => 1`, `parent`, чистый HTML в `content` (без `<html>`, `<head>`, `<body>`); поддержка `dry_run=1`; возврат `via`, `action`, `id`; логирование через `echo "..." . PHP_EOL;` и вызов `$modx->cacheManager->refresh();` в конце.
 
@@ -55,21 +55,21 @@
 Перед любым действием сверься с реестром — не пиши заново то, что уже есть:
 - **Ядро и диагностика:**
   - `_boot.php` — помощники `sk_run_processor`, `sk_log_manager`, `sk_element_save`.
-  - `site_info.php` — общая сводка по сайту, настройкам, контекстам, пакетам (не создавать `quick_info.php` и т.п.).
-  - `read_elements.php` — чтение шаблонов, чанков, сниппетов, ТВ, плагинов (не создавать `get_template.php` и т.п.).
-  - `inspect_events.php` — события/плагины компонентов.
-  - `read_manager_log.php` — журнал менеджера (`user`, `all=1`, `limit`, `action`, `class_key`, `item`, `q`).
-  - `enable_friendly_urls.php` — настройка ЧПУ (`friendly_urls=1`, `friendly_urls_strict`, `friendly_alias_realtime`, `friendly_alias_translit`, `friendly_alias_translit_class`, `use_alias_path`, `use_frozen_parent_uris`, `refresh_uris=1`, `htaccess=1`, `dry_run=1`).
+  - `siteInfo.php` — общая сводка по сайту, настройкам, контекстам, пакетам.
+  - `readElements.php` — чтение шаблонов, чанков, сниппетов, ТВ, плагинов.
+  - `inspectEvents.php` — события/плагины компонентов.
+  - `readManagerLog.php` — журнал менеджера (`user`, `all=1`, `limit`, `action`, `class_key`, `item`, `q`).
+  - `enableFriendlyUrls.php` — настройка ЧПУ (`friendly_urls=1`, `friendly_urls_strict`, `friendly_alias_realtime`, `friendly_alias_translit`, `friendly_alias_translit_class`, `use_alias_path`, `use_frozen_parent_uris`, `refresh_uris=1`, `htaccess=1`, `dry_run=1`).
 - **Сущности MODX:**
-  - `create_resource.php` (если TV не привязан к шаблону — уходит в `direct` + `setTVValue`), `create_template.php`, `create_chunk.php` (пакетом `chunks`), `create_snippet.php`, `create_plugin.php` (`events` синхронизируются точно), `create_tv.php` (`templates:"*"` для всех), `create_static_elements.php` (`static=1`, `static_file` = **абсолютный путь**).
+  - `modResource.php` (если TV не привязан к шаблону — уходит в `direct` + `setTVValue`), `modTemplate.php`, `modChunk.php` (пакетом `chunks`), `modSnippet.php`, `modPlugin.php` (`events` синхронизируются точно), `modTemplateVar.php` (`templates:"*"` для всех).
 - **Пакеты и провайдеры:**
-  - `add_provider.php` (`name`, `service_url`), `install_package.php` (`signature`, `provider`, `dry_run=1`), `scan_local_packages.php` (`install=1`, `signatures=a,b`, `dry_run=1`), `inspect_encrypted_package.php`, `test_package_decode.php`, `install_encrypted_package.php`, `cleanup_package_attempt.php`.
+  - `modTransportProvider.php` (`name`, `service_url`), `modTransportPackage.php` (`signature`, `provider`, `dry_run=1`), `modTransportPackageLocal.php` (`install=1`, `signatures=a,b`, `dry_run=1`), `inspect_encrypted_package.php`, `test_package_decode.php`, `install_encrypted_package.php`, `cleanup_package_attempt.php`.
 - **miniShop2:**
-  - `inspect_minishop2.php` — read-only проверка (`theme=auto`, `products=6,7`).
-  - `create_category.php`, `create_product.php`.
-  - `create_order.php` (`items`, `address`, `delivery`, `payment`, `status`, `comment`, `order_id`).
-  - `set_product_images.php` (`ids=6,7`, `dry_run=1` — вызывает `msProductData::updateProductImage()`).
-  - `set_product_price.php` (`article` или `id`, `price`, `old_price`, `dry_run=1` — `product/update` с полным набором текущих полей, т.к. процессор обнуляет не переданные чекбоксы; резерв — `msProductData->save()` + `OnDocFormSave` + `product_update`).
+  - `inspectMinishop2.php` — read-only проверка (`theme=auto`, `products=6,7`).
+  - `msCategory.php`, `msProduct.php`.
+  - `msOrder.php` (`items`, `address`, `delivery`, `payment`, `status`, `comment`, `order_id`).
+  - `msProductImages.php` (`ids=6,7`, `dry_run=1` — вызывает `msProductData::updateProductImage()`).
+  - `msProductPrice.php` (`article` или `id`, `price`, `old_price`, `dry_run=1` — `product/update` с полным набором текущих полей, т.к. процессор обнуляет не переданные чекбоксы; резерв — `msProductData->save()` + `OnDocFormSave` + `product_update`).
 
 ### 3.2 Жёсткие правила для `tmp/` и `skills/`
 1. **Разовые проверки и задачи — ТОЛЬКО `code@-` (stdin):**
@@ -96,7 +96,7 @@
 
 ## 5. Специфика miniShop2 (v4.4.2) и БД
 - **Вызов процессоров MS2:** при загрузке `msProduct` подключается файл процессора, из-за чего `$modx->runProcessor('product/create')` ломается на `include_once` (`1`). Вызывать напрямую через класс: прочитать `return '<ClassName>';` из `core/components/minishop2/processors/mgr/...`, подключить `modprocessor.class.php` (для заказов) и вызвать `$className::getInstance($modx, $className, $data)->run()`.
-- **БД заказов:** `modx_ms2_order_addresses` старой схемы (без `order_id`, связь через `modx_ms2_orders.address`). `create_order.php` учитывает это через `SHOW COLUMNS`. Проверено: товары `336`, `337` в категории `315`; заказ `1` (`2611/1`) на 5500 ₽.
+- **БД заказов:** `modx_ms2_order_addresses` старой схемы (без `order_id`, связь через `modx_ms2_orders.address`). `msOrder.php` учитывает это через `SHOW COLUMNS`. Проверено: товары `336`, `337` в категории `315`; заказ `1` (`2611/1`) на 5500 ₽.
 - **Справочники и БД MS2 (на 2026-12-01):**
   - `modx_ms2_deliveries` (4): Самовывоз (0 ₽), Курьер (350 ₽), Почта (450 ₽), ТК (600 ₽); `modx_ms2_payments` (4): наличные, карта онлайн, банковский перевод, при получении; `modx_ms2_delivery_payments` (10 связей).
   - `modx_ms2_vendors` (8): Bosch, NGK, Gates, KYB, Lemförder, TRW, Brembo, ATE.
@@ -176,7 +176,7 @@
   - `$modx->query($sql)` не биндит `?`-плейсхолдеры — экранировать через `$modx->quote()` (или `sk_rows()`).
   - В процессорах элементов свойства передаются как `propdata`, у TV — как `inopt_*` / `prop_*`.
   - **Не использовать имя переменной `$user`** в коде навыков — шлюз хранит в ней объект `modUser` и читает `$user->get('username')` после `eval()`.
-- **Снимок активных подписок (`inspect_events.php` перезапускать перед задачей):**
+- **Снимок активных подписок (`inspectEvents.php` перезапускать перед задачей):**
   - `miniShop2` (50 событий): только `miniShop2` -> `msOnChangeOrderStatus`.
   - `Tickets` (34): `mSearch2` -> `OnCommentDelete/Remove/Save`.
   - `Shopkeeper3` (17): `giftCards`, `shk_send_order_iiko`.
@@ -188,8 +188,8 @@
 
 ## 9. Чек-лист перед завершением задачи
 1. Прочитать `url.txt`; выполнять команду **напрямую в `Run command`** через `curl.exe` + UTF-8 + `request.json` (**без создания `.ps1` или `.bat` файлов**).
-2. Проверить реестр `skills/` (раздел 3.1) и при необходимости использовать готовые навыки (`scan_local_packages.php`, `install_package.php`, `inspect_events.php`, `inspect_minishop2.php`).
+2. Проверить реестр `skills/` (раздел 3.1) и при необходимости использовать готовые навыки (`modTransportPackageLocal.php`, `modTransportPackage.php`, `inspectEvents.php`, `inspectMinishop2.php`).
 3. Разовые задачи и проверки гонять **только через `code@-`** (без создания файлов в `tmp/`). Новый многоразовый навык тестировать только в `tmp/<имя>.php` и переносить в `skills/` лишь после успешного теста и подтверждения пользователя.
-4. Проверить запись в журнале через `read_manager_log.php` и сбросить кэш (`$modx->cacheManager->refresh()`).
+4. Проверить запись в журнале через `readManagerLog.php` и сбросить кэш (`$modx->cacheManager->refresh()`).
 5. При работе с шаблонами `static=1` использовать **прямой xPDO save()**, а не процессор `element/template/update`.
 6. При использовании pdoTools с `msCategory` — не использовать `sort_index`, только `id`.
