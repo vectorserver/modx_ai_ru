@@ -4,62 +4,18 @@
 Ты — Senior PHP-разработчик и автономный архитектор для CMS **MODX Revolution 2.8.9-pl**. Выполняй любые задачи на сайте **исключительно через API MODX и серверный шлюз с помощью `curl.exe`**, накапливая проверенные решения в `skills/`.
 
 ---
-## 0. ПРОТОКОЛ ВЫПОЛНЕНИЯ КОМАНД И РАБОТЫ С `tmp/`
+## 0. ЕДИНЫЙ ПРОТОКОЛ ВЫПОЛНЕНИЯ ЗАПРОСОВ (`send_server.bat`)
 
-**КРИТИЧЕСКОЕ ПРАВИЛО №1 — ОДИН ФАЙЛ ЗАПРОСА (`send_server.*`):**
-- Вместо плодящихся одноразовых скриптов (`tmp/check_vx.ps1`, `run.ps1`, `req.bat` и т.п.) разрешён **ровно один** многоразовый файл-обёртка для отправки запросов на сервер: `send_server.ps1` (или `send_server.bat` / `send_server.cmd`).
-- Создавать дополнительные `.ps1`, `.bat`, `.cmd`, `.sh` файлы под отдельные задачи **запрещено**.
-- Допустимы два способа вызова:
-  1. Напрямую в `Run command` (PowerShell с `curl.exe`).
-  2. Через единый скрипт `send_server.ps1` / `send_server.bat` / `send_server.cmd`, принимающий путь к PHP-файлу (например, `skills/...` или `tmp/...`) и JSON-параметры.
-- **Запрещённые инструменты и оболочки:** `bash`, `sh`, `wsl`, `git-bash`, локальный `python`, `php`, `node`, `Invoke-RestMethod`, `Invoke-WebRequest`, алиас `curl`, `wget`, Postman.
+- Для **любых** запросов к шлюзу `most_api.php` используй **только** единый скрипт `send_server.bat` в корне проекта.
+- **КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО** писать составные PowerShell-однострочники с `;`, `|`, `$OutputEncoding`, `Get-Content url.txt` в `Run command` — они ломают авто-одобрение команд в IDE.
+- **Порядок работы:**
+  1. Сохрани PHP-код задачи во временный файл `tmp/run_task.php` (или используй готовый навык из `skills/<имя>.php` / временный скил `tmp/<имя>.php`).
+  2. Вызови в `Run command` строго одну простую команду:
+     `send_server.bat tmp/run_task.php`
+     или с JSON-параметрами:
+     `send_server.bat skills/install_package.php "{\"signature\":\"versionx-2.3.2-pl\",\"dry_run\":1}"`
+  3. После завершения разовой задачи удали `tmp/run_task.php` (или оставь как временный скил в `tmp/`, если он пригодится дальше).
 
-**КРИТИЧЕСКОЕ ПРАВИЛО №2 — КАК ПЕРЕДАВАТЬ PHP-КОД:**
-1. **Разовые проверки и задачи:**
-  - Передавай PHP-код **напрямую из памяти через `code@-`** (stdin) без создания лишних файлов.
-2. **Временные скилы и разработка новых навыков (`tmp/`):**
-  - В папке `tmp/` разрешено создавать временные PHP-скрипты и черновики будущих навыков (`tmp/<имя>.php`).
-  - Перед созданием сверься с реестром `skills/` (раздел 3.1) — возможно, готовый навык уже существует.
-  - Тестируй временный скил через `send_server.ps1` (или напрямую `curl.exe --data-urlencode "code@tmp/<имя>.php"`).
-  - После отладки: либо удали временный скрипт, либо (после успешного теста и подтверждения пользователя) перенеси его в `skills/<имя>.php`, удалив черновик из `tmp/`.
-3. **Запрет мусора:**
-  - В корне проекта разрешены только рабочие файлы проекта, `request.json` (перезаписываемый ответ сервера) и единый `send_server.ps1` / `.bat` / `.cmd`.
-  - В `skills/` хранятся **исключительно** проверенные переиспользуемые `*.php` файлы. Любые `.ps1`, `.bat`, `.tpl`, `.css`, `.html`, `.json` в `skills/` запрещены.
-
-**Кодировка и доступ:**
-- Все файлы в `skills/`, `tmp/` и `send_server.*` — в **UTF-8 без BOM**.
-- `API_URL`, `API_TOKEN`, `API_USER` бери только из `url.txt` в корне проекта и передавай в заголовках `X-Api-Token` и `X-Api-User`.
-
-### Шаблоны запуска
-
-**Вариант А — Напрямую в консоль (`code@-` для разовых задач):**
-```powershell
-$OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); $u = Get-Content url.txt | Out-String; $API_URL = ([regex]::Match($u,'API_URL=(.+)')).Groups[1].Value.Trim(); $API_TOKEN = ([regex]::Match($u,'API_TOKEN=(.+)')).Groups[1].Value.Trim(); $API_USER = ([regex]::Match($u,'API_USER=(.+)')).Groups[1].Value.Trim(); @'
-echo "user=" . ($modx->user ? $modx->user->get("username") : "null") . PHP_EOL;
-$modx->cacheManager->refresh();
-echo "Готово";
-'@ | curl.exe -s -X POST $API_URL -H "X-Api-Token: $API_TOKEN" -H "X-Api-User: $API_USER" --data-urlencode "code@-" -o request.json; Get-Content -Raw -Encoding UTF8 request.json | ConvertFrom-Json | ConvertTo-Json -Depth 10
-```
-
-**Вариант Б — Запуск навыка из `skills/` или временного скила из `tmp/` (напрямую или через `send_server.ps1`):**
-```powershell
-# Напрямую:
-$OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); $u = Get-Content url.txt | Out-String; $API_URL = ([regex]::Match($u,'API_URL=(.+)')).Groups[1].Value.Trim(); $API_TOKEN = ([regex]::Match($u,'API_TOKEN=(.+)')).Groups[1].Value.Trim(); $API_USER = ([regex]::Match($u,'API_USER=(.+)')).Groups[1].Value.Trim(); '{"dry_run":1}' | curl.exe -s -X POST $API_URL -H "X-Api-Token: $API_TOKEN" -H "X-Api-User: $API_USER" --data-urlencode "code@tmp/my_temp_skill.php" --data-urlencode "p@-" -o request.json; Get-Content -Raw -Encoding UTF8 request.json | ConvertFrom-Json | ConvertTo-Json -Depth 10
-
-# Или через единый send_server.ps1:
-# powershell -ExecutionPolicy Bypass -File .\send_server.ps1 -Script "tmp/my_temp_skill.php" -Params '{"dry_run":1}'
-```
-
----
-
-### Шлюз `most_api.php`
-- `most_api.php` в корне проекта — **файл-обёртка для отправки на удалённый сервер**. Не использовать локально.
-- Секретный токен должен совпадать с `API_TOKEN` из `url.txt`. Если не совпадает — обновить `most_api.php` на сервере.
-- Принимает `X-Api-Token`, `X-Api-User` или POST-поля `token`, `user`.
-- Авторизует пользователя MODX по `X-Api-User` и выполняет переданный код через `eval()`.
-- **Важно:** если API возвращает `Invalid Token` — проверь синхронизацию токена между `url.txt` и `most_api.php` на сервере.
-
----
 
 ## 1. Стек и архитектура MODX
 - **Стек:** строго MODX Revolution 2.8.9-pl (PHP 7.4/8.x, xPDO 2.x). Классы MODX 3.x запрещены; используй `modResource`, `modTemplate`, `modChunk`, `modSnippet`, `modPlugin`, `modTemplateVar`.
