@@ -225,3 +225,20 @@
 4. Проверить запись в журнале через `send_server.bat skills/readManagerLog.php` и сбросить кэш (`$modx->cacheManager->refresh()`).
 5. При работе с шаблонами `static=1` использовать **прямой xPDO save()**, а не процессор `element/template/update`.
 6. При использовании pdoTools с `msCategory` — не использовать `sort_index`, только `id`.
+
+---
+
+## 10. Замечания и исправления (feedback)
+
+- **КАТЕГОРИЧЕСКОЕ ПРАВИЛО: ВСЕГДА использовать процессоры, либо (если процессора нет) — xPDO + invokeEvent + logManagerAction.**
+  При **любых** мутирующих операциях (создание, обновление, удаление сущностей) **строго соблюдать** двухуровневую стратегию из раздела 2:
+  1. **Уровень 1 — процессоры:** сначала проверить наличие процессора и использовать `$modx->runProcessor()`. Процессоры сами вызывают события и логируют действия.
+  2. **Уровень 2 — прямой xPDO API:** если процессора **не существует**, использовать `$modx->newObject()` / `$modx->getObject()` → `save()` / `remove()`, но **ОБЯЗАТЕЛЬНО** после каждого сохранения/удаления вызвать:
+     - `$modx->invokeEvent('<событие>', [...])` — с `'mode' => modSystemEvent::MODE_UPD` и ссылкой на объект.
+     - `$modx->logManagerAction('<действие>', '<classKey>', $id, $userId)` — запись в журнал менеджера.
+  - **ЗАПРЕЩЕНО** использовать `$modx->newObject('modTemplateVarResource')->save()` — это обход событий и журнала.
+  - **ЗАПРЕЩЕНО** сохранять элементы (TV, ресурсы, чанки, шаблоны, сниппеты, плагины) через xPDO без invokeEvent + logManagerAction.
+  - Создание TV: `$modx->runProcessor('element/tv/create', $data)`
+  - Привязка TV к шаблонам: через процессор `element/tv/update` с полем `templates` (массив ID)
+  - Сохранение значений TV: через процессор `resource/update` с полем `tv{tv_id}` или через `$modx->runProcessor('resource/update', ['id' => $resourceId, 'tv{tv_id}' => $value])`
+
