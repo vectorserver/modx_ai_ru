@@ -25,7 +25,7 @@
 - **Шаблоны `static=1`:** процессор `element/template/update` ломается — обновляй через прямой xPDO `save()` + события/лог.
 - **pdoTools:** у `msCategory` нет `sort_index` (используй `sortby => 'id'`).
 - **miniShop2 (4.4.2):** `$modx->runProcessor('product/create')` падает на `include_once` — вызывай напрямую через `$className::getInstance($modx, $className, $data)->run()`.
-- **Fenom:** инлайновые `<style>`/`<script>` оборачивай в `{ignore}...{/ignore}`.
+- **Fenom:** инлайновые `<style>`/`<script>` оборачивай в `{ignore}...{/ignore}`. Чанки подключай через фильтр: `{'auto.head' | chunk}` — **НЕЛЬЗЯ** `{include "chunk:auto.head"}` (ломает pdoTools парсер).
 - **Ассеты:** строго в `assets/auto/{css,js,img}/`, ссылки от корня `{$_modx->config.site_url}assets/auto/...`.
 
 ## 4. ДОКУМЕНТАЦИЯ ПРОЕКТА (ЧИТАТЬ ПЕРЕД ЗАДАЧЕЙ)

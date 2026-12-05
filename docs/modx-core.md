@@ -17,6 +17,7 @@
 
 ## Правила Fenom (`pdoTools`)
 - Вёрстку делать на Fenom (`{$_modx->resource.pagetitle}`, `{$_modx->config.site_name}`, `{15 | url}`, `{'Chunk' | chunk}`, `{'!pdoPage' | snippet}`).
+- **Чанки подключай через фильтр:** `{'auto.head' | chunk}` — **НЕЛЬЗЯ** `{include "chunk:auto.head"}` (ломает pdoTools парсер с ошибкой `Provider for 'chunk' not found`).
 - В `msProducts` на странице товара передавать `'parents' => $_modx->resource.parent` и `'resources' => $_modx->resource.id`.
 - Не использовать `{php}` и опасные методы `$_modx`.
 - При изменении статических файлов на диске очищать `core/cache/default/pdotools/`.
