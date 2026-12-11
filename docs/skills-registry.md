@@ -3,12 +3,55 @@
 
 Перед написанием кода в `tmp/run_task.php` сверься со списком — не пиши заново то, что уже есть:
 
-- **Ядро и диагностика:** `_boot.php` (помощники `sk_run_processor`, `sk_log_manager`, `sk_element_save`), `siteInfo.php`, `readElements.php`, `inspectEvents.php`, `readManagerLog.php`, `enableFriendlyUrls.php`, `systemSettings.php`, `cacheClear.php`, `context.php`, `mediaSource.php`, `browser.php`, `search.php`, `errorLog.php`, `readErrorLog.php`.
+- **Ядро и диагностика:** `_boot.php` (помощники `sk_run_processor`, `sk_log_manager`, `sk_element_save`), `siteInfo.php`, `readElements.php`, `inspectEvents.php`, `readManagerLog.php`, `enableFriendlyUrls.php`, `systemSettings.php`, `cacheClear.php`, `context.php`, `mediaSource.php`, `browser.php`, `search.php`, `errorLog.php`, `readErrorLog.php`, `staticElements.php`.
 - **Сущности и права:** `modResource.php` (при отсутствии привязки TV уходит в `direct` + `setTVValue`), `modTemplate.php`, `modChunk.php` (пакетом `chunks`), `modSnippet.php`, `modPlugin.php` (точная синхронизация `events`), `modTemplateVar.php` (`templates:"*"`), `modUser.php`, `role.php`, `resourceGroup.php`.
-- **Пакеты и провайдеры:** `modTransportProvider.php`, `modTransportPackage.php`, `modTransportPackageLocal.php`, `inspect_encrypted_package.php`, `test_package_decode.php`, `install_encrypted_package.php`, `cleanup_package_attempt.php`.
+- **Пакеты и провайдеры:** `modTransportProvider.php`, `modTransportPackage.php`, `modTransportPackageLocal.php`.
 - **miniShop2:** `inspectMinishop2.php`, `msCategory.php`, `msProduct.php`, `msOrder.php`, `msProductImages.php`, `msProductPrice.php` (передает полный набор полей, чтобы не сбросить чекбоксы), `msOption.php`, `msProductLink.php`, `msDelivery.php`, `msPayment.php`, `msVendor.php`, `msField.php`, `msPre.php`, `msync.php`.
-- **Компоненты (данные):** `formitForm.php` (`decrypt=1`), `migxConfig.php`, `ticket.php`, `phpthumbon.php`, `versionX.php`, `yandexMarketFeed.php`, `modalConsole.php`, `officeAuth.php`, `ajaxForm.php`, `jevix.php`.
-- **Справочники:** `fenomSyntax.php`, `fenom_modx.php`.
+- **Компоненты (данные):** `formitForm.php` (`decrypt=1`), `migxConfig.php`, `clientConfig.php` (настройки ClientConfig — класс `cgSetting`, процессоры `clientconfig/mgr/settings/*`), `ticket.php`, `phpthumbon.php`, `versionX.php`, `yandexMarketFeed.php`, `modalConsole.php`, `officeAuth.php`, `ajaxForm.php`, `jevix.php`, `vkClipsSync.php`.
+- **Настройки/почта/видео:** `systemSettings.php`, `clientConfig.php`, `mailTest.php` (SMTP-тест и отправка на `email_admins`), `vkClipsSync.php` (обёртка над сниппетом `vkClips`).
+- **Справочники:** `fenomSyntax.php`.
+
+## miniShop2 — ловушки процессоров (проверено)
+
+- **Процессоры miniShop2 вызывать ТОЛЬКО с `processors_path`** компонента: `$modx->runProcessor('mgr/product/update', $data, array('processors_path' => MODX_CORE_PATH.'components/minishop2/processors/'))`. Без этого `runProcessor` ищет их в ядре и падает «Processor ... does not exist». Для `msProduct`/`msProductFile` штатный способ — `$className::getInstance($modx,$className,$data)->run()` (см. `skills/msProduct.php`).
+- **Один `runProcessor`/`getInstance` на запрос (ловушка):** при обновлении НЕСКОЛЬКИХ `msProduct` в одном запуске второй и последующие вызовы возвращают `permission_denied_processor`. **Обход:** перед каждым вызовом переавторизовать пользователя — `$modx->user = $modx->getObject('modUser',$uid); $modx->getUser('mgr', true); $modx->error->reset();`.
+- **Галерея товара** хранится в таблице `modx_ms2_products_files` (класс `msProductFile`), НЕ в `msProductData.gallery` (такой колонки нет!). Добавление фото — процессор `mgr/gallery/upload` со свойством `file` = абсолютный путь; он сам генерирует превью и вызывает `updateProductImage()`, который ПЕРЕЗАПИСЫВАЕТ `msProductData.image`/`thumb` на путь медиаисточника (напр. `/assets/images/products/<id>/file.jpg` — с ведущим `/`).
+- **Ловушка вывода `image`:** после загрузки галереи `image` начинается с `/` → в шаблоне нельзя писать `{$_modx->config.site_url}{$image}` (даёт двойной слэш `//assets/...`). Выводить просто `src="{$image}"`.
+- **Опции товара** — `msOption` (+ привязка в `modx_ms2_category_options`), значения — `msProductOption` (`product_id`,`key`,`value`). Тип `number` в процессоре — `'type' => 'number'`. Создание/обновление опции — `minishop2/settings/option/{create,update}` с `processors_path`.
+
+## Категории элементов (`modCategory`)
+
+- Категории создаются процессором `element/category/create` (`category` = имя, `parent` = 0). Присвоить элементу: `$obj->set('category', $catId); $obj->save();`.
+- **Проектные категории KIOTO CARS:** `11 KIOTO CARS — сайт` (чанки `auto.*`/`tpl.*`, шаблоны `auto.main`/`auto.blank`, TV `cfg_*` и `seo_*`), `12 KIOTO CARS — сниппеты` (`vkClips`, `assetV`). MIGX-TV (`migx_*`) — в категории `7 MIGX`.
+- Пакетные/дефолтные элементы без категории (`phpthumbon`, «Начальный шаблон») намеренно не трогаем.
+
+## SEO-TV (`auto.head`)
+
+- TV на шаблоне `auto.main`: `seo_title` (15), `seo_description` (16), `seo_keywords` (17), `seo_og_image` (18), `seo_robots` (19), `seo_canonical` (20). Все — в категории «KIOTO CARS — сайт».
+- `auto.head` выводит `<title>` (приоритет `seo_title` → `longtitle` → `pagetitle`), `meta description/keywords/robots`, `link canonical`, OG/Twitter-теги. Фоллбэк description — поле `description` ресурса.
+- **Ловушка привязки TV:** `element/tv/create` с параметром `templates` НЕ создаёт связь `modTemplateVarTemplate` при создании (нужно проверять и создавать `modTemplateVarTemplate` вручную, как в `skills/_boot.php::sk_link_tv`). Без привязки TV не сохраняется в `resource/update`.
+
+## ClientConfig (настройки сайта, `skills/clientConfig.php`)
+
+- Настройки ClientConfig хранятся в **отдельной таблице `modx_clientconfig_setting`** (класс `cgSetting`), а **не** в `modSystemSetting`. Плагин ClientConfig (события `OnHandleRequest`, `OnMODXInit`, `pdoToolsOnFenomInit`) публикует их в `$modx->config` → в шаблонах доступны как `[[++<key>]]` и `{$_modx->config.<key>}` (в web-контексте тоже).
+- Модель: `$modx->addPackage('clientconfig', MODX_CORE_PATH . 'components/clientconfig/model/')`.
+- Процессоры: `mgr/settings/{create,update,remove}` с `processors_path => core/components/clientconfig/processors/`. После записи — сброс кэша `clientconfig` (`system_settings`) + `cacheManager->refresh()`.
+- Пример: `email_admins` — адреса получателей заявок (через запятую); в формах — `'emailTo' => $_modx->config.email_admins`.
+
+## Почта / SMTP (`skills/mailTest.php`)
+
+- Настройки почты — ключи с префиксом `mail_`: `mail_use_smtp`, `mail_smtp_hosts`, `mail_smtp_port`, `mail_smtp_prefix` (ssl/tls), `mail_smtp_user`, `mail_smtp_pass`, **`mail_smtp_auth`**.
+- **Ловушка:** при `mail_use_smtp=1` и пустом `mail_smtp_auth` отправка падает с «authentication failed» (BeGet). Для SMTP с логином/паролем **обязательно** `mail_smtp_auth=1`.
+- Отправка: `$modx->getService('mail', 'mail.modPHPMailer')` → `address('to', ...)`, `set(...)`, `send()`; ошибки — `$modx->mail->mailer->ErrorInfo`.
+
+## Видеоотзывы VK (сниппет `vkClips` + `skills/vkClipsSync.php`)
+
+- Источник: `assets/api/vk/clips.php` (VK `video.get`) — JSON-массив: `title`, `player` (embed `vkvideo.ru/video_ext.php?...`), `image`/`first_frame` (превью).
+- Сниппет **`vkClips`** (на сервере): качает превью в `assets/api/vk/previews/`, собирает MIGX-JSON и пишет в TV ресурса через `resource/update`.
+  - Режимы: `mode=sync` (по умолч.) / `mode=list`. Параметры: `resource` (1), `tv` (`migx_video_reviews`), `limit` (12), `auto` («KIOTO CARS»).
+- **Ловушка `resource/update`:** требует непустые `alias`, `pagetitle`, `context_key` и `tvs=1`; чтобы сохранить ОСТАЛЬНЫЕ TV — передать `tv{id}` для каждого TV ресурса.
+- **Крон (HTTP):** `assets/api/vk/clips-sync.php?key=<SYNC_KEY>` — обновляет TV без агента. Требует авторизации (`initialize('mgr')` + подстановка пользователя), иначе `resource/update` → `permission_denied_processor`.
+- Вывод: секция `auto.reviews` → `tpl.video-review.row` (MODX-синтаксис `[[+...]]`) → кнопка `.js-video-open` с `data-video`/`data-video-title`. JS в `auto.scripts` открывает модалку `#modal-video-review` (VK iframe) с кнопками `.js-video-prev`/`.js-video-next` (листание по всему списку, зациклено, + стрелки клавиатуры).
 
 ## Сниппеты pdoTools (обязательно использовать!)
 

@@ -115,6 +115,15 @@ try {
             continue;
         }
 
+        // ЛОВУШКА: при обновлении НЕСКОЛЬКИХ товаров в одном запуске второй и последующие
+        // вызовы процессора падают с permission_denied_processor. Переавторизуемся перед каждым.
+        $uid = ($modx->user && $modx->user->get('id')) ? (int)$modx->user->get('id') : null;
+        if ($uid) {
+            $modx->user = $modx->getObject('modUser', $uid);
+            $modx->getUser('mgr', true);
+        }
+        $modx->error->reset();
+
         $response = sk_ms_processor($action, $data);
         if (!$response || $response->isError()) {
             throw new Exception($action . ' завершился ошибкой: ' . implode('; ', sk_ms_errors($response)));
